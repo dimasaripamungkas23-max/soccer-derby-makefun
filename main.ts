@@ -1,12 +1,12 @@
-// A working best-game-01 entry (Node 22, standard library only): the game is this directory's
-// game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
-// modules, no library and no network request), and the program hands it in. It copies game/ and
-// screenshots/ from beside this file to /output and writes /output/dossier.json, the summary the
-// judge reads, with the vendored make.fun library. A starting point, not a winner: Block Dodger, a
-// plain 2D canvas game where a paddle dodges falling blocks and catches coins, with a title screen,
-// score, lives and levels, game over and restart, flat colours and no sound. Build your own game
-// (any genre, any library you vendor under game/, or none), put your 3 or 4 PNG or JPEG screenshots
-// in screenshots/ (the first by name is the cover) and run it.
+// Derby Nusantara (Node 22, standard library only): Merapi Reds vs Samudra Blues, a 5-a-side
+// top-down soccer game. The game is this directory's game/ folder, plain static files a desktop
+// browser loads offline (game/index.html and its ES modules, no library and no network request),
+// and the program hands it in. It copies game/ and screenshots/ from beside this file to /output
+// and writes /output/dossier.json, the summary the judge reads, with the vendored make.fun library.
+// The match is played with keyboard and mouse (WASD/arrows to run, Shift to sprint, Space to shoot
+// aiming with the mouse, X to pass, click the pitch to run there, P to pause), with a scoreboard
+// and a clock, and a match that ends at full time with the winner shown. Put your 3 or 4 PNG or
+// JPEG screenshots in screenshots/ (the first by name is the cover) and run it.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
@@ -21,6 +21,40 @@ import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTE
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+
+// Derby Nusantara entry check, written for this game: before copying anything, prove the
+// entry is complete — the pitch page, the match engine, and 3 or 4 real JPEG/PNG screenshots,
+// each under the 256 KiB cap. A missing piece fails loudly here, locally, instead of
+// silently handing the judge an incomplete game.
+function validateDerbyEntry(root: string): void {
+  const missing: string[] = [];
+  const mustExist = ['game/index.html', 'game/src/main.js', 'game/src/world.js', 'game/src/render.js', 'game/src/input.js', 'game/src/audio.js'];
+  for (const rel of mustExist) if (!existsSync(join(root, rel))) missing.push(rel);
+  const shotsDir = join(root, 'screenshots');
+  let shots: string[] = [];
+  try {
+    shots = readdirSync(shotsDir).filter((n) => !n.startsWith('.')).sort();
+  } catch {
+    missing.push('screenshots/');
+  }
+  if (shots.length < 3 || shots.length > 4) missing.push(`screenshots/ holds ${shots.length} images (needs 3 or 4)`);
+  for (const name of shots) {
+    const st = lstatSync(join(shotsDir, name));
+    if (st.size > 262144) missing.push(`screenshots/${name} is ${st.size} bytes (max 262144)`);
+    const head = Buffer.alloc(3);
+    const fd = openSync(join(shotsDir, name), 'r');
+    try { readSync(fd, head, 0, 3, 0); } finally { closeSync(fd); }
+    const isJpeg = head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
+    const isPng = head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4e;
+    if (!isJpeg && !isPng) missing.push(`screenshots/${name} is neither JPEG nor PNG`);
+  }
+  if (missing.length > 0) {
+    console.error(`Derby Nusantara: entry incomplete:\n${missing.map((m) => `  - ${m}`).join('\n')}`);
+    process.exit(1);
+  }
+  console.log(`Derby Nusantara: ${mustExist.length} game files, ${shots.length} screenshots (${shots.join(', ')}) — entry complete`);
+}
+validateDerbyEntry(here);
 
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
